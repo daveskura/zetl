@@ -1,2 +1,2 @@
 etl_name,stepnum,sqlfile,steptablename,estrowcount
-romania,1.00,1.somethings.sql,thistable,1
+LoadWeatherStations,1.00,1.check.sql,,-1
