@@ -1,2 +1,2 @@
-stepnum,sqlfile,steptablename,estrowcount
+stepnum,cmdfile,steptablename,estrowcount
 1.00,1.somethings.sql,,-1
