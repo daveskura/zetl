@@ -1,4 +1,5 @@
 /*
+SHOWQUERY	= False
   -- Dave Skura, 2022
 DB_TYPE		= MySQL
 DB_USERNAME	= dave
