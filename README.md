@@ -1,115 +1,99 @@
-A simple ETL framework for Python, SQL and BAT files which uses a Postgres database for activity logging.
-the zetl framework requires python and Postgres to run.
+# zetl
 
----
+A simple ETL framework. Put numbered SQL, Python and Windows bat files in a folder, and zetl runs them in order and logs each step.
 
-### 1. Install Python
+SQL can run on sqlite, Postgres or MySQL. zetl keeps its own list of steps and its log in a sqlite file, so there is no database server to set up.
 
-Download and install python (https://www.python.org/downloads/) to your local computer.
+### Install
 
-### 2. Install Postgres
-## zetl v2+ uses sqlite backend instead of postgres, so installing postgres is not mandatory.
-
-Download and install postgres (https://www.postgresql.org/download/) to your local computer.  Remember the password.  
-When you run zetl it will prompt you for database connection details.  At the end of prompting, it will ask if you want
-to save the connection details (y/n).  If you select y, the details are saved in that folder and you aren't prompted again
-unless the details fail on connect. 
-
-Here are the defaults for postgtres:
-
-> - host: localhost
-> - port: 1532
-> - name: postgres
-> - schema: public
-> - Username: postgres  
-> - Password: <whatever_you_supplied>
-
-### 3.Install zetl 
-
-Just install with pip
+Python 3.7 or later is required. zetl runs on Windows, Linux and Mac, but `.bat` files only run on Windows.
 
 ```
 pip install zetl
 ```
-  
-Wherever you run zetl, it will look for a folder called zetl_scripts, where all your etl folders are stored.
-  
-> zetl_scripts
 
-In the tests folder on git hub you can see examples of etl folders, and etl scripts under the zetl_scripts folder.
+### Make an ETL
 
->
-> zetl_scripts\demo1
-> zetl_scripts\demo2
-> zetl_scripts\demo3
-> zetl_scripts\empty_log
-> zetl_scripts\view_log
->
-
-
-### 3. Run zetl
+An ETL is a folder inside `zetl_scripts`. Its files are named `number.activity.extension`, where the number is different for each file and the extension is `sql`, `ddl`, `py` or `bat`:
 
 ```
-py -m zetl.run
+zetl_scripts\demo1\1.hello.py
+zetl_scripts\demo1\2.something.sql
+zetl_scripts\demo1\3.hello.bat
 ```
-  
-This prompt for connection details to the Postgres database you just istalled. 
-Hit enter to accept the defaults and enter the password you entered during the database setup.
-  
- 
-### 4. Run zetl commands
 
-To run any zetl commands, go to the command line and change to the zetl directory.  eg. CD \zetl
+Other files are ignored. There are ETLs to copy in [examples](https://github.com/daveskura/zetl/tree/main/examples/zetl_scripts).
 
-If your setup is successful, when you run zetl.py with no parameters, it will connect and list ETL's available to run such as:
-  
-> - demo1
-> - demo2
-> - demo3
-> - view_log
-> - empty_log
+### Run it
 
---- 
+Go to the folder that holds `zetl_scripts`. On Linux and Mac, the command may be `python3`:
 
-### Usage
+```
+python -m zetl.run                                 list the ETLs
+python -m zetl.run demo1                           run one
+python -m zetl.run demo1 something                 run one with a parameter
+python -m zetl.menu                                pick one from a menu
+python -m zetl.view demo1                          show its steps without running them
+python -m zetl.zetl_this_folder C:\any\folder      run the numbered files in any folder
+python -m zetl.zetl_this_file anything.sql         run one file
+```
 
---- 
+If a step fails, zetl stops there and returns an error code.
 
-### What is an ETL in the zetl framework ?
+From Python:
 
-An ETL exists in the form of a directory, under zetl_scripts, with files of a specific naming convention which are either python, windows bat, or sql.  The file naming convention is as follows: step_number.activity.extension
-  
-> - **step_number** is any integer unique in the immediate folder
-> - **activity** is any alphanumeric name for the activity of the file
-> - **extension** must be either py, bat or sql
+```python
+from zetl.run import zetl
 
-####  For example:
-  
-> - zetl\zetl_scripts\demo1\1.hello.py
-> - zetl\zetl_scripts\demo1\2.something.sql
-> - zetl\zetl_scripts\demo1\3.hello.bat
+zetl().proper_run('demo1')
+```
 
-### create an ETL
+### Settings in a SQL file
 
-create a folder under zetl_scripts and add a file which follows the naming convention step_number.activity.extension
-For example:
+SQL runs on `local_sqlite_db`, zetl's sqlite file, unless a comment in the file says otherwise:
 
-- 1.anything.sql
-- 2.anythingelses.bat
-- 3.something.py
+```sql
+/*
+DB_TYPE   = Postgres
+SHOWQUERY = False
+ARGV1     = used when no parameter is given
+*/
 
-### run an ETL
+SELECT '<ARGV1>' as parameter;
+```
 
-Go to the command line and change to the zetl directory.  eg. CD \zetl
-pass the ETL as a parameter to zetl
+| Setting | What it does |
+|---|---|
+| `DB_TYPE` | `Postgres` or `MySQL`. Uses your saved default connection, or asks for one. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_SCHEMA`, `DB_USERNAME`, `DB_USERPWD` | Connect with these instead. Don't share a file that has a password in it. |
+| `SHOWQUERY` | `False` to leave the SQL out of the output |
+| `ARGV1` | A default for the parameter, which replaces `<ARGV1>` and `SCRIPT{ARGV1}` |
+| `gblvar_name = value` | Saves a value for later steps |
+| `Use Global Variables = gblvar_name` | Lets this file use `SCRIPT{gblvar_name}` |
 
-for example:
+Each file keeps one Postgres or MySQL connection, so temporary tables last until the end of the file. On sqlite, each statement is saved as it runs.
 
-> zetl demo1
+### The log
 
-### View the ETL Log
+Each step is recorded in the `z_log` table in `local_sqlite_db`, with its output, row count and any error. The `view_log` example shows the latest rows. The log holds the SQL that ran and the rows it returned, so treat it as private if your data is.
 
-Everytime an ETL runs, the z_log table is updated with the activity.  To see view the log, query the z_log table or run the ETL view_log as follows:
+### Import and export
 
-> zetl view_log
+There are three programs each for `sqlite`, `postgres` and `mysql`:
 
+```
+python -m zetl.sqlite_import people.csv people          load a csv file, creating the table if needed
+python -m zetl.sqlite_import people.csv people True     replace the rows that are there
+python -m zetl.sqlite_export people people.csv ,        save a table
+python -m zetl.sqlite_extract "SELECT * FROM people" people.csv ,     save a query
+```
+
+Without a delimiter, the files are separated by tabs.
+
+### More
+
+- [Changelog](https://github.com/daveskura/zetl/blob/main/CHANGELOG.md)
+
+### License
+
+GNU General Public License v3. See [LICENSE](https://github.com/daveskura/zetl/blob/main/LICENSE).

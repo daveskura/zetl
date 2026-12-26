@@ -1,46 +1,42 @@
 """
   Dave Skura, Dec,2022
+
+  Shows the steps in an ETL without running them.
 """
+import os
+import sys
+
 from zetl.run import zetl
 
-import warnings
-import sys
-import os
-import re
-from datetime import *
-
-my_zetl = zetl()
-
 def main():
-	if len(sys.argv) == 1 or sys.argv[1] == 'view.py': # no parameters
+	my_zetl = zetl()
+	if len(sys.argv) == 1: # no parameters
 		print('')
 		print('usage: ')
-		print('py -m zetl.view [etl_name] ') 
+		print('python -m zetl.view [etl_name] ')
 		print('-----------')
-		my_zetl.zetldb.empty_zetl()						# empty the master zetl table
-		my_zetl.zetldb.load_folders_to_zetl() # load master zetl table from folders
 		my_zetl.show_etl_name_list()
 
-	else: # run the etl match the etl_name in the etl table
-		etl_name_to_run = sys.argv[1]
-		showetl(etl_name_to_run)
+	else:
+		try:
+			showetl(sys.argv[1],my_zetl)
+		except Exception as e:
+			print(str(e))
+			sys.exit(1)
 
-def showetl(etl_name_to_run):
-	try:
-		my_zetl.zetldb.empty_zetl(etl_name_to_run)
-		my_zetl.zetldb.load_folders_to_zetl(etl_name_to_run)
-		my_zetl.zetldb.export_zetl(etl_name_to_run)
-		f = open('zetl_scripts/' + etl_name_to_run + '/z_etl.csv','r')
-		content = f.read()
-		print('')
-		print('zetl: ' +  etl_name_to_run)
-		print('folder: ' + './zetl_scripts/' + etl_name_to_run)
-		print('-----------')
-		print(content)
-		f.close()
-	except:
-		print(etl_name_to_run + ' does not exist in ./zetl_scripts')
+def showetl(etl_name_to_run,my_zetl=None):
+	my_zetl = my_zetl or zetl()
+	etl_name = my_zetl.zetldb.find_etl(etl_name_to_run)
+	my_zetl.zetldb.load_folders_to_zetl(etl_name)
+	my_zetl.zetldb.export_zetl(etl_name)
+
+	folder = os.path.join(my_zetl.script_directory,etl_name)
+	print('')
+	print('zetl: ' + etl_name)
+	print('folder: ' + folder)
+	print('-----------')
+	with open(os.path.join(folder,'z_etl.csv'),'r',encoding='utf-8') as f:
+		print(f.read())
 
 if __name__ == '__main__':
-	#showetl('test')
 	main()

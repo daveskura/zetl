@@ -1,35 +1,25 @@
 """
   Dave Skura, Mar,2023
+
+  Runs the numbered files in any folder.
 """
+import sys
+
 from zetl.run import zetl
 
-import warnings
-import sys
-import os
-import re
-from datetime import *
-
-my_zetl = zetl()
-
 def main():
-	if len(sys.argv) == 1 or sys.argv[1] == 'zetl_this_folder.py': # no parameters
+	if len(sys.argv) == 1: # no parameters
 		print('')
 		print('usage: ')
-		print('py -m zetl.zetl_this_folder [folder] ') 
-
+		print('python -m zetl.zetl_this_folder [folder] [parameter]')
 		print('-----------')
 
-	else: # run the etl match the etl_name in the etl table
-		folder = sys.argv[1]
-		my_zetl.zetldb.empty_zetl()						# empty the master zetl table
-		my_zetl.zetldb.load_thisfolder_to_zetl(folder) # 'f:\git\helloworld'
-		showetl(folder)
-
-def showetl(folder):
-	try:
-		my_zetl.proper_folder_run(folder)
-	except Exception as e:
-		print(str(e))
+	else:
+		try:
+			zetl().proper_folder_run(sys.argv[1],' '.join(sys.argv[2:]))
+		except Exception as e:
+			print(str(e))
+			sys.exit(1)
 
 if __name__ == '__main__':
 	main()

@@ -1,5 +1,25 @@
-
+# Saved connections, passwords, logs and local databases
+.schemawiz_config*
+.connection
 .pwd
-tests/.schemawiz_config1
-src/zetl/.schemawiz_config1
-src/zetl/.schemawiz_config2
+.env
+.env.*
+.querylog
+*.log
+local_sqlite_db
+*.db
+
+# Data files
+*.csv
+*.tsv
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Builds
+build/
+dist/
+*.egg-info/

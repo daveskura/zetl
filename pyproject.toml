@@ -1,32 +1,80 @@
 [build-system]
-requires = ["hatchling","schemawizard_package","postgresdave_package","mysqldave_package","garbledave_package"]
-
+requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
 name = "zetl"
-version = "3.1.2"
+version = "3.5.0"
+description = "A simple ETL framework: runs numbered SQL, Python and Windows bat files in order, and logs each step to sqlite."
+readme = "README.md"
+requires-python = ">=3.7"
 dependencies = [
-  'schemawizard_package >= 2.5.1',
-  'postgresdave_package >= 1.8.0',
-  'mysqldave_package >= 1.5.0',
-  'sqlitedave_package >= 1.3.0',
-  'garbledave_package >= 1.0.0 '
+    "sqlitedave_package >= 2.2.0",
+    "postgresdave_package >= 2.1.0",
+    "mysqldave_package >= 2.2.3",
+    "schemawizard_package >= 2.6.2",
+    "readchar >= 4.0.0",
 ]
 authors = [
-  { name="Dave Skura", email="dskura@gmail.com" },
+    { name = "Dave Skura", email = "dskura@gmail.com" },
 ]
-description = "A simple ETL framework for Python, SQL and BAT files which uses a Postgres database for activity logging."
-readme = "README.md"
-
-requires-python = ">=3.7"
-
+keywords = ["etl", "sql", "sqlite", "postgres", "mysql"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
+    "Topic :: Database",
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/daveskura/zetl"
-"Author Linkedin" = "https://www.linkedin.com/in/2166883"
+Homepage = "https://github.com/daveskura/zetl"
+Changelog = "https://github.com/daveskura/zetl/blob/main/CHANGELOG.md"
+"Author LinkedIn" = "https://www.linkedin.com/in/daveskura"
+
+# Only ship the code: no sample data, databases or saved connection files.
+[tool.hatch.build.targets.wheel]
+only-include = [
+    "src/zetl/__init__.py",
+    "src/zetl/common.py",
+    "src/zetl/csvtools.py",
+    "src/zetl/menu.py",
+    "src/zetl/mysql_export.py",
+    "src/zetl/mysql_extract.py",
+    "src/zetl/mysql_import.py",
+    "src/zetl/postgres_export.py",
+    "src/zetl/postgres_extract.py",
+    "src/zetl/postgres_import.py",
+    "src/zetl/run.py",
+    "src/zetl/sqlite_export.py",
+    "src/zetl/sqlite_extract.py",
+    "src/zetl/sqlite_import.py",
+    "src/zetl/sqltext.py",
+    "src/zetl/view.py",
+    "src/zetl/zetl_this_file.py",
+    "src/zetl/zetl_this_folder.py",
+]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/zetl/__init__.py",
+    "src/zetl/common.py",
+    "src/zetl/csvtools.py",
+    "src/zetl/menu.py",
+    "src/zetl/mysql_export.py",
+    "src/zetl/mysql_extract.py",
+    "src/zetl/mysql_import.py",
+    "src/zetl/postgres_export.py",
+    "src/zetl/postgres_extract.py",
+    "src/zetl/postgres_import.py",
+    "src/zetl/run.py",
+    "src/zetl/sqlite_export.py",
+    "src/zetl/sqlite_extract.py",
+    "src/zetl/sqlite_import.py",
+    "src/zetl/sqltext.py",
+    "src/zetl/view.py",
+    "src/zetl/zetl_this_file.py",
+    "src/zetl/zetl_this_folder.py",
+    "tests/test_zetl.py",
+    "CHANGELOG.md",
+]
