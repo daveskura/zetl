@@ -7,6 +7,7 @@ pip install mysql-connector-python
 from sqlitedave_package.sqlitedave import sqlite_db
 from postgresdave_package.postgresdave import postgres_db 
 from mysqldave_package.mysqldave import mysql_db 
+from zetl.common import var
 
 import warnings
 import sys
@@ -16,20 +17,24 @@ from datetime import *
 
 def main():
 	my_zetl = zetl()
-	my_zetl.zetldb.empty_zetl()						# empty the master zetl table	
-	my_zetl.zetldb.load_folders_to_zetl() # load master zetl table from folders
+	#my_zetl = zetl('c:\\dave\\ETL\\DOM_Ranking','c:\\dave\\ETL\\DOM_Ranking\\zetl_scripts')
+	#my_zetl = zetl('c:\\dave\\git\zetl\\tests','c:\\dave\\git\zetl\\tests\\zetl_scripts')
+	#my_zetl.set_logging_on()
+	#my_zetl.zetldb.empty_zetl()						# empty the master zetl table	
+	#my_zetl.zetldb.load_folders_to_zetl() # load master zetl table from folders
+
 	if len(sys.argv) == 1 or sys.argv[1] == 'run.py': # no parameters
-		print('')
-		print('usage: ')
-		print('py -m zetl.run [etl_name] ') 
-		print('py -m zetl.view [etl_name] ') 
-		print(' ')
-		print('py -m zetl.postgres_import [csv_filename] [tablename] [WithTruncate]') 
-		print('py -m zetl.postgres_export [tablename] [csvfilename] [delimiter] ') 
-		print(' ')
-		print('py -m zetl.mysql_import [csv_filename] [tablename] [WithTruncate]') 
-		print('py -m zetl.mysql_export [tablename] [csvfilename] [delimiter] ') 
-		print('-----------')
+		my_zetl.loggerman('')
+		my_zetl.loggerman('usage: ')
+		my_zetl.loggerman('py -m zetl.run [etl_name] ') 
+		my_zetl.loggerman('py -m zetl.view [etl_name] ') 
+		my_zetl.loggerman(' ')
+		my_zetl.loggerman('py -m zetl.postgres_import [csv_filename] [tablename] [WithTruncate]') 
+		my_zetl.loggerman('py -m zetl.postgres_export [tablename] [csvfilename] [delimiter] ') 
+		my_zetl.loggerman(' ')
+		my_zetl.loggerman('py -m zetl.mysql_import [csv_filename] [tablename] [WithTruncate]') 
+		my_zetl.loggerman('py -m zetl.mysql_export [tablename] [csvfilename] [delimiter] ') 
+		my_zetl.loggerman('-----------')
 		my_zetl.show_etl_name_list()
 
 	else: # run the etl match the etl_name in the etl table
@@ -39,19 +44,54 @@ def main():
 			run_parameter = sys.argv[2] # ARGV1 in the .sql files in zetl_scripts
 		my_zetl.proper_run(etl_name_to_run,run_parameter)
 
+	#my_zetl.proper_run('etl1','')
+	#my_zetl.proper_run('demo2','')
+	#my_zetl.proper_run('showparms','')
 	sys.exit(0)
 
 class zetl:
-	def __init__(self):
+	def __init__(self,parent_dir = '',script_dir='',silent_on=False):
+		launch_dir =  '.\\'
+		if parent_dir != '':
+			if len(parent_dir.split('/')) > len(parent_dir.split('\\')):
+				filepath_delimiter = '/'
+			else:
+				filepath_delimiter = '\\'
+
+			if parent_dir[-1:] != filepath_delimiter:
+				launch_dir =  parent_dir + filepath_delimiter
+			else:
+				launch_dir = parent_dir
+
+
+		self.script_directory = '.\\zetl_scripts'
+
+		if script_dir != '':
+			self.script_directory = script_dir
+
 		#now = (datetime.now())
 		#sztoday=str(now.year) + '-' + ('0' + str(now.month))[-2:] + '-' + str(now.day)
-		self.silent_on = False
-		self.tempfilename = 'zetl_pythonscript_temp.log'
+		self.silent_on = silent_on
+		self.tempfilename = launch_dir + 'zetl_pythonscript_temp.log'
 		self.singlefile_zetlname = 'zetl.zetl_this_file'
 
 		self.force = True
+		self.zetldb = zetldbaccess(launch_dir,self.script_directory,self.silent_on)
 
-		self.zetldb = zetldbaccess()
+	def set_logging_on(self):
+		print(self.tempfilename)
+		self.silent_on = True
+		self.zetldb.silent_on = self.silent_on
+		f = open(self.tempfilename,'w')
+		f.write('Begin Logging')
+		f.close()
+	def loggerman(self,logline):
+		if self.silent_on:
+			f = open(self.tempfilename,'a')
+			f.write(logline + '\n')
+			f.close()
+		else:
+			print(logline)
 
 	def forcerun(self,etl_name_to_run,run_parameter=''):
 		self.force = True
@@ -76,10 +116,10 @@ class zetl:
 			self.commit()
 
 		else:
-			print("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.force_folder_run(folder).")
+			self.loggerman("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.force_folder_run(folder).")
 	
 	def proper_folder_run(self,folder):
-		print('Running ' + folder)
+		self.loggerman('Running ' + folder)
 		self.zetldb.load_thisfolder_to_zetl(folder) # 'f:\git\helloworld'
 		self.zetldb.export_thisfolder_zetl(folder)
 
@@ -94,11 +134,11 @@ class zetl:
 			self.commit()
 
 		else:
-			print("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.force_folder_run(folder).")
+			self.loggerman("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.force_folder_run(folder).")
 
 	def proper_run(self,etl_name_to_run,run_parameter=''):
 
-		print('Running ' + etl_name_to_run)
+		self.loggerman('Running ' + etl_name_to_run)
 		self.zetldb.load_folders_to_zetl(etl_name_to_run)
 		self.zetldb.export_zetl()
 
@@ -107,14 +147,14 @@ class zetl:
 			self.execute('DELETE FROM z_activity')
 			self.execute("INSERT INTO z_activity(currently,previously) VALUES ('Running " + etl_name_to_run + "','" + activity + "')")
 
-			print(etl_name_to_run)
+			#self.loggerman('blat')
 			self.runetl(etl_name_to_run,run_parameter)
 
 			self.execute("UPDATE z_activity SET currently = 'idle',previously='Running " + etl_name_to_run + "'")
 			self.commit()
 
 		else:
-			print("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.forcerun(etlname,run_parameter).")
+			self.loggerman("zetl is currently busy with '" + activity + "'.  You can wait for it to finish or call zetl.forcerun(etlname,run_parameter).")
 
 	def logstepstart(self,etl_name,stepnum,cmdfile,steptablename,query,ipart):
 
@@ -146,7 +186,7 @@ class zetl:
 		try:
 			self.execute(usql)
 		except Exception as e:
-			print(str(e))
+			self.loggerman(str(e))
 			sys.exit(1) 
 
 
@@ -190,32 +230,44 @@ class zetl:
 			self.execute(usql)
 			self.commit()
 		except Exception as e:
-			print(str(e))
+			self.loggerman(str(e))
 
 	def run_one_etl_step(self,etl_name,stepnum,steptablename,cmdfile,run_parameter='',cmdfilename=''):
-		script_variables = {'SHOWQUERY':'True','DB_TYPE':'','DB_USERNAME':'','DB_USERPWD':'','DB_HOST':'','DB_PORT':'','DB_NAME':'','DB_SCHEMA':'','ARGV1':run_parameter}
+		script_variables = {'SHOWQUERY':'True','DB_TYPE':'','DB_USERNAME':'','DB_USERPWD':'','DB_HOST':'','DB_PORT':'','DB_NAME':'','DB_SCHEMA':''}
+		global_variables = {}
 
 		if cmdfilename != '':
 			findcmdfile = cmdfilename
 		else:
-			findcmdfile = '.\\zetl_scripts\\' + etl_name + '\\' + cmdfile
+			findcmdfile = self.script_directory + '\\' + etl_name + '\\' + cmdfile
 
 		try:
 			f = open(findcmdfile,'r') 
 			sqlfromfile = f.read()
-			sqlfromfile = sqlfromfile.replace('<ARGV1>',script_variables['ARGV1'])
 
 			f.close()
 		except Exception as e:
 			raise Exception('cannot open cmd file ' + cmdfile)
-			print(str(e))
+			self.loggerman(str(e))
 			sys.exit(0)
 
 		sqllines = sqlfromfile.split('\n')
 		for i in range(0,len(sqllines)):
-			variable_name = sqllines[i].split('=')[0].strip()
-			if (variable_name in script_variables):
-				script_variables[variable_name] = sqllines[i].split('=')[1].strip()
+			line = sqllines[i].split('=')
+			variable_name = line[0].strip()
+
+			if (len(line) > 1 )and (variable_name in script_variables):
+				script_variables[variable_name] = line[1].strip()
+			elif len(line) > 1 and variable_name.upper().find('GBLVAR_') == 0: # global variable created
+
+				var().set_global_variable(variable_name,line[1].strip())
+				global_variables[variable_name] = line[1].strip()
+
+			elif len(line) > 1 and variable_name.upper().find('USE GLOBAL VARIABLES') == 0: # found use global variables=something,some other thing,this one thing
+				gblvariables = line[1].strip()
+				for onevar in gblvariables.split(','):
+					if onevar not in global_variables: # only add if not there
+						global_variables[onevar] = var().get_global_variable(onevar)
 
 		sql = self.RemoveComments(sqlfromfile.strip())
 
@@ -227,11 +279,16 @@ class zetl:
 			if not individual_query.isspace() and individual_query != '':
 				script_output = ''
 
-				print('\n file ' + cmdfile + ', step ' + str(ipart))
+				self.loggerman('\n file ' + cmdfile + ', step ' + str(ipart))
 				if script_variables['SHOWQUERY'].upper().strip() == 'TRUE':
-					print(individual_query)
+					self.loggerman(individual_query)
 
 				#script_output += individual_query + '\n \n'
+				for variable in script_variables:
+					individual_query = individual_query.replace('SCRIPT{' + variable + '}',script_variables[variable])
+
+				for variable in global_variables:
+					individual_query = individual_query.replace('SCRIPT{' + variable + '}',global_variables[variable])
 
 				lid = self.logstepstart(etl_name,stepnum,cmdfile,steptablename,individual_query,ipart)
 				database = ''
@@ -256,7 +313,7 @@ class zetl:
 							self.logend_steptable(new_mysqldb,lid,script_variables,steptablename,script_output,database)
 
 						else:
-							print('DB_TYPE must be either Postgres or MySQL')
+							self.loggerman('DB_TYPE must be either Postgres or MySQL')
 							sys.exit(0)
 
 
@@ -264,7 +321,7 @@ class zetl:
 						database = 'default: ' + self.zetldb.db.dbstr()
 						if individual_query.strip().upper().find('SELECT') == 0:
 							results = self.zetldb.db.export_query_to_str(individual_query)
-							print('\n' + results)
+							self.loggerman('\n' + results)
 							script_output += results
 
 						else:
@@ -275,7 +332,7 @@ class zetl:
 						self.logend_steptable(self.zetldb.db,lid,script_variables,steptablename,script_output,database)
 				except Exception as e:
 					self.log_script_error(lid,str(e),database, script_output)
-					print(str(e))
+					self.loggerman(str(e))
 					sys.exit(1)
 
 	def connect_postgres(self,postgresdb,script_variables):
@@ -289,7 +346,7 @@ class zetl:
 							)
 		else: # use default mysql connection
 			postgresdb.connect()
-		print(postgresdb.dbstr())
+		self.loggerman(postgresdb.dbstr())
 
 	def connect_mysql(self,mysqldb,script_variables):
 		if script_variables['DB_HOST'] != '': # variables set in file.  use them to connect
@@ -301,7 +358,7 @@ class zetl:
 							)
 		else: # use default mysql connection
 			mysqldb.connect()
-		print(mysqldb.dbstr())
+		self.loggerman(mysqldb.dbstr())
 
 
 	def run_db_query(self,dbconn,individual_query):
@@ -310,7 +367,7 @@ class zetl:
 		if individual_query.strip().upper().find('SELECT') == 0:
 			results = dbconn.export_query_to_str(individual_query)
 			script_output += results
-			print('\n' + results)
+			self.loggerman('\n' + results)
 
 		else:
 
@@ -344,7 +401,7 @@ class zetl:
 					dbconn.close()
 
 			else:
-				print('DB_TYPE must be Postgres or MySQL')
+				self.loggerman('DB_TYPE must be Postgres or MySQL')
 
 		else: # use default connection
 			qualified_table = steptablename
@@ -353,7 +410,6 @@ class zetl:
 				dbconn.close()
 
 		self.logstepend(lid,tblrowcount,script_output,database)
-
 
 	def get_current_activity(self):
 		sql = """
@@ -368,7 +424,7 @@ class zetl:
 		try:
 			data = self.zetldb.db.query(sql)
 		except:
-			print('z_activity does not exist, creating it')
+			self.loggerman('z_activity does not exist, creating it')
 			self.zetldb.create_table('z_activity')
 			data = self.zetldb.db.query(sql)
 		
@@ -381,14 +437,14 @@ class zetl:
 		return return_value
 
 	def runfolderetl(self,folder):
-		print(folder)
+		self.loggerman(folder)
 		sql = """
 		SELECT stepnum,steptablename,cmdfile 
 		FROM z_etl 
 		WHERE etl_name = '""" + folder + """'
 		ORDER BY etl_name, stepnum
 		"""
-		#print(sql)
+
 		data = self.zetldb.db.query(sql)
 		for row in data:
 			consoleoutput = ''
@@ -406,21 +462,21 @@ class zetl:
 
 				lid = self.logstepstart(folder,stepnum,cmdfile,steptablename,'Python script',0)
 
-				print('\n file ' + cmdfile + '\n')
+				self.loggerman('\n file ' + cmdfile + '\n')
 				cmd_to_run = 'py ' + foundfile + ' '
 				if self.silent_on:
-					cmd_to_run += ' > ' + tempfilename
+					cmd_to_run += ' >> ' + self.tempfilename
 
-				print(cmd_to_run)
+				self.loggerman(cmd_to_run)
 				exit_code = os.system(cmd_to_run)
 
 				if self.silent_on:
-					f = open(tempfilename,'r')
+					f = open(self.tempfilename,'r')
 					consoleoutput = f.read()
 					f.close()
 
 				if exit_code != 0:
-					print(consoleoutput + '\n exit_code=' + str(exit_code))
+					self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 					self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 					self.logstepend(lid,0)
 
@@ -431,20 +487,20 @@ class zetl:
 			elif cmdfile.lower().endswith('.bat'):
 				lid = self.logstepstart(folder,stepnum,cmdfile,steptablename,'Windows bat script',0)
 
-				print('\n file ' + cmdfile + '\n')
+				self.loggerman('\n file ' + cmdfile + '\n')
 				cmd_to_run = foundfile + ' ' 
 				if self.silent_on:
-					cmd_to_run += ' > ' + tempfilename
+					cmd_to_run += ' >> ' + self.tempfilename
 
 				exit_code = os.system(cmd_to_run)
 
 				if self.silent_on:
-					f = open(tempfilename,'r')
+					f = open(self.tempfilename,'r')
 					consoleoutput = f.read()
 					f.close()
 				
 				if exit_code != 0:
-					print(consoleoutput + '\n exit_code=' + str(exit_code))
+					self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 					self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 					self.logstepend(lid,0)
 
@@ -466,14 +522,14 @@ class zetl:
 
 			lid = self.logstepstart(etl_name,stepnum,cmdfile,steptablename,'Python script',0)
 
-			print('\n file ' + cmdfile + '\n')
+			self.loggerman('\n file ' + cmdfile + '\n')
 			cmd_to_run = 'py ' + cmdfile + ' ' + run_parameter
 
-			print(cmd_to_run)
+			self.loggerman(cmd_to_run)
 			exit_code = os.system(cmd_to_run)
 
 			if exit_code != 0:
-				print(consoleoutput + '\n exit_code=' + str(exit_code))
+				self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 				self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 				self.logstepend(lid,0)
 
@@ -484,13 +540,13 @@ class zetl:
 		elif cmdfile.lower().endswith('.bat'):
 			lid = self.logstepstart(etl_name,stepnum,cmdfile,steptablename,'Windows bat script',0)
 
-			print('\n file ' + cmdfile + '\n')
+			self.loggerman('\n file ' + cmdfile + '\n')
 			cmd_to_run = cmdfile + ' ' + run_parameter
 
 			exit_code = os.system(cmd_to_run)
 			
 			if exit_code != 0:
-				print(consoleoutput + '\n exit_code=' + str(exit_code))
+				self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 				self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 				self.logstepend(lid,0)
 
@@ -499,19 +555,14 @@ class zetl:
 			self.logstepend(lid,0,consoleoutput.strip(),self.zetldb.db.dbstr())
 
 	def runetl(self,etl_name,run_parameter=''):
-		if self.silent_on:
-			try:
-				os.remove(tempfilename)
-			except:
-				pass
 		sql = """
 		SELECT stepnum,steptablename,cmdfile 
 		FROM z_etl 
 		WHERE etl_name = '""" + etl_name + """'
 		ORDER BY etl_name, stepnum
 		"""
-		#print(sql)
 		data = self.zetldb.db.query(sql)
+		
 		for row in data:
 			consoleoutput = ''
 			stepnum = row[0]
@@ -520,7 +571,7 @@ class zetl:
 				steptablename = row[1]
 
 			cmdfile = row[2]
-			foundfile = '.\\zetl_scripts\\' + etl_name + '\\' + cmdfile
+			foundfile = self.script_directory + '\\' + etl_name + '\\' + cmdfile
 			#print('stepnum = \t\t' + str(stepnum))
 			#print('steptablename = \t' + steptablename)
 			#print('cmdfile = \t\t' + cmdfile)
@@ -531,21 +582,21 @@ class zetl:
 
 				lid = self.logstepstart(etl_name,stepnum,cmdfile,steptablename,'Python script',0)
 
-				print('\n file ' + cmdfile + '\n')
+				self.loggerman('\n file ' + cmdfile + '\n')
 				cmd_to_run = 'py ' + foundfile + ' ' + run_parameter
 				if self.silent_on:
-					cmd_to_run += ' > ' + tempfilename
+					cmd_to_run += ' >> ' + self.tempfilename
 
-				print(cmd_to_run)
+				self.loggerman(cmd_to_run)
 				exit_code = os.system(cmd_to_run)
 
 				if self.silent_on:
-					f = open(tempfilename,'r')
+					f = open(self.tempfilename,'r')
 					consoleoutput = f.read()
 					f.close()
 
 				if exit_code != 0:
-					print(consoleoutput + '\n exit_code=' + str(exit_code))
+					self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 					self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 					self.logstepend(lid,0)
 
@@ -556,20 +607,20 @@ class zetl:
 			elif cmdfile.lower().endswith('.bat'):
 				lid = self.logstepstart(etl_name,stepnum,cmdfile,steptablename,'Windows bat script',0)
 
-				print('\n file ' + cmdfile + '\n')
+				self.loggerman('\n file ' + cmdfile + '\n')
 				cmd_to_run = foundfile + ' ' + run_parameter
 				if self.silent_on:
-					cmd_to_run += ' > ' + tempfilename
+					cmd_to_run += ' >> ' + self.tempfilename
 
 				exit_code = os.system(cmd_to_run)
 
 				if self.silent_on:
-					f = open(tempfilename,'r')
+					f = open(self.tempfilename,'r')
 					consoleoutput = f.read()
 					f.close()
 				
 				if exit_code != 0:
-					print(consoleoutput + '\n exit_code=' + str(exit_code))
+					self.loggerman(consoleoutput + '\n exit_code=' + str(exit_code))
 					self.log_script_error(lid,foundfile + ' failed with error_code ' + str(exit_code),self.zetldb.db.dbstr(),consoleoutput.strip())
 					self.logstepend(lid,0)
 
@@ -580,7 +631,7 @@ class zetl:
 	def show_etl_name_list(self):
 		data = self.zetldb.db.query('SELECT distinct etl_name from z_etl order by etl_name')
 		for row in data:
-			print(' ' + row[0])
+			self.loggerman(' ' + row[0])
 
 	def execute(self,prm):
 		return self.zetldb.db.execute(prm)
@@ -594,11 +645,36 @@ class zetl:
 
 class zetldbaccess:
 
-	def __init__(self):
-		self.db = sqlite_db()
-		self.db.connect()
+	def __init__(self,parent_dir = '',script_dir='',silent_on=False):
+		dbfile = ''
+		launch_dir = '.\\'
+		if parent_dir != '':
+			launch_dir = parent_dir
 
-		self.version=2.0
+		
+		dbfile = launch_dir + 'local_sqlite_db'
+		self.db = sqlite_db(dbfile)
+		self.db.connect()
+	
+		if script_dir != '':
+			self.script_directory = script_dir
+		else:
+			self.script_directory = './/zetl_scripts'
+
+		self.tempfilename = launch_dir + 'zetl_pythonscript_temp.log'
+		
+		self.silent_on = silent_on
+
+		self.version=3.0
+
+	def loggerman(self,logline):
+		if self.silent_on:
+			f = open(self.tempfilename,'a')
+			f.write(logline + '\n')
+			f.close()
+		else:
+			print(logline)
+
 
 	def export_thisfolder_zetl(self,folder):
 		zsql = ' SELECT DISTINCT etl_name FROM z_etl '
@@ -622,7 +698,7 @@ class zetldbaccess:
 		for etl in etl_list:
 			etl_name = etl[0]
 			qry = "SELECT stepnum,cmdfile,steptablename,estrowcount FROM z_etl WHERE etl_name = '" + etl_name + "' ORDER BY stepnum"
-			csv_filename = 'zetl_scripts\\' + etl_name + '\\z_etl.csv'
+			csv_filename = self.script_directory + '\\' + etl_name + '\\z_etl.csv'
 			self.db.export_query_to_csv(qry,csv_filename)
 
 	def empty_zetl(self,etl_name=''):
@@ -684,7 +760,7 @@ class zetldbaccess:
 			);
 
 			"""
-		print(csql)
+		self.loggerman(csql)
 		self.db.execute(csql)
 		self.db.commit()
 
@@ -693,7 +769,7 @@ class zetldbaccess:
 		if (etl_name != '' and option == '-f'):
 			self.empty_zetl()
 			qualified_table = "z_etl"
-			csv_filename = 'zetl_scripts\\' + etl_name + '\\z_etl.csv'
+			csv_filename = self.script_directory + '\\' + etl_name + '\\z_etl.csv'
 			f = open(csv_filename,'r')
 			hdrs = f.read(1000).split('\n')[0].strip().split(szdelimiter)
 			f.close()		
@@ -797,15 +873,17 @@ class zetldbaccess:
 						self.add_etl_step(folder,etl_step,etl_script_file)		
 
 	def load_folders_to_zetl(self,this_etl_name='all'):
-		etl_folder = 'zetl_scripts'
+		etl_folder = self.script_directory 
 		subdirs = [x[0] for x in os.walk(etl_folder)]
 		for i in range(0,len(subdirs)):
+
 			possible_etl_dir = subdirs[i]
-			if len(possible_etl_dir.split('\\')) == 2:
-				etl_name = possible_etl_dir.split('\\')[1]
-				if (this_etl_name == 'all' or etl_name == this_etl_name):
-					
-					#dir_list = os.listdir(etl_folder + '\\' + etl_name)
+			zetl_foldername_only=possible_etl_dir.split(etl_folder)[1]
+
+			if len(zetl_foldername_only.split('\\')) == 2:
+				etl_name = zetl_foldername_only.split('\\')[1]
+
+				if (etl_name != 'zetl_scripts') and (this_etl_name == 'all' or etl_name == this_etl_name):
 					for etl_script_file in os.listdir(etl_folder + '\\' + etl_name):
 						if etl_script_file.endswith(".sql") or etl_script_file.endswith(".ddl") or etl_script_file.endswith(".py") or etl_script_file.endswith(".bat"):
 							if len(etl_script_file.split('.')) == 3:
@@ -814,6 +892,7 @@ class zetldbaccess:
 								if self.is_an_int(etl_step):
 									if not self.etl_step_exists(etl_name,etl_step):
 										self.add_etl_step(etl_name,etl_step,etl_script_file)		
+
 
 if __name__ == '__main__':
 	main()
