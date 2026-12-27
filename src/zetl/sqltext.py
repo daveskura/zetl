@@ -84,6 +84,19 @@ def split_sql(sql,db_type=''):
 
 	return [statement.strip() for statement in statements if statement.strip() != '']
 
+def transaction_change(statement):
+	"""Return 'begin' or 'end' when the statement starts or finishes a transaction, otherwise ''."""
+	words = statement.upper().split()
+	first = words[0] if words else ''
+	if first == 'BEGIN' or words[:2] == ['START','TRANSACTION']:
+		return 'begin'
+	if first in ('COMMIT','END','ROLLBACK','ABORT'):
+		if first == 'ROLLBACK' and 'TO' in words: # back to a savepoint, so the transaction is still open
+			return ''
+		chained = words[-2:] == ['AND','CHAIN']
+		return 'begin' if chained else 'end'
+	return ''
+
 def read_settings(sql):
 	"""Return (settings, global variables to save, names of global variables to use) from the comments in sql."""
 	settings = {name: '' for name in SETTINGS}

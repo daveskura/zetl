@@ -13,7 +13,7 @@ from sqlitedave_package.sqlitedave import sqlite_db
 from postgresdave_package.postgresdave import postgres_db
 from mysqldave_package.mysqldave import mysql_db
 from zetl.common import var
-from zetl.sqltext import read_settings, split_sql
+from zetl.sqltext import read_settings, split_sql, transaction_change
 
 SCRIPT_TYPES = ('.sql','.ddl','.py','.bat')
 MAX_LOGGED_OUTPUT = 8100
@@ -204,10 +204,15 @@ class zetl:
 		if db_type not in ('','POSTGRES','MYSQL'):
 			raise Exception(cmdfile + ': DB_TYPE must be either Postgres or MySQL')
 
+		queries = split_sql(sqlfromfile,db_type)
+		if db_type == '' and any(transaction_change(query) == 'begin' for query in queries):
+			raise Exception(cmdfile + ': transactions need a DB_TYPE of Postgres or MySQL.  On sqlite, each statement is saved as it runs.  Nothing in this file was run.')
+
 		dbconn = None
 		ipart = 0
+		in_transaction = False
 		try:
-			for individual_query in split_sql(sqlfromfile,db_type):
+			for individual_query in queries:
 				ipart += 1
 				self.loggerman('\n file ' + cmdfile + ', step ' + str(ipart))
 				if settings['SHOWQUERY'].upper() == 'TRUE':
@@ -225,13 +230,19 @@ class zetl:
 						if dbconn is None: # one connection for the whole file, so temporary tables last
 							dbconn = self.open_connection(settings)
 						database = settings['DB_TYPE'] + ': ' + dbconn.dbstr()
-						script_output, rowcount = self.run_db_query(dbconn,individual_query)
+						change = transaction_change(individual_query)
+						if change != '':
+							in_transaction = change == 'begin'
+						script_output, rowcount = self.run_db_query(dbconn,individual_query,save=not in_transaction)
 
 					self.logend_steptable(dbconn or self.zetldb.db,lid,steptablename,script_output,database,rowcount)
 				except Exception as e:
 					self.log_script_error(lid,str(e),database,script_output)
 					self.loggerman(str(e))
-					sys.exit(1)
+					sys.exit(1) # closing the connection undoes an unfinished transaction
+
+			if in_transaction:
+				raise Exception(cmdfile + ' starts a transaction but never commits it, so its changes were undone.  Add COMMIT; at the end.')
 		finally:
 			if dbconn is not None:
 				dbconn.close()
@@ -280,8 +291,11 @@ class zetl:
 		self.loggerman('\n' + script_output)
 		return script_output, data.rowcount
 
-	def run_db_query(self,dbconn,individual_query):
-		"""Run a statement on Postgres or MySQL.  Returns (output, number of rows returned or changed)."""
+	def run_db_query(self,dbconn,individual_query,save=True):
+		"""Run a statement on Postgres or MySQL.  Returns (output, number of rows returned or changed).
+
+		save is False inside a transaction, which the script saves with its own COMMIT.
+		"""
 		script_output = ''
 		dbconn.execute(individual_query)
 		rowcount = dbconn.cur.rowcount
@@ -290,7 +304,8 @@ class zetl:
 			rowcount = len(rows)
 			script_output = rows_to_str([col[0] for col in dbconn.cur.description],rows)
 			self.loggerman('\n' + script_output)
-		dbconn.commit()
+		if save:
+			dbconn.commit()
 
 		return script_output, max(rowcount,0)
 

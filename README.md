@@ -71,7 +71,9 @@ SELECT '<ARGV1>' as parameter;
 | `gblvar_name = value` | Saves a value for later steps |
 | `Use Global Variables = gblvar_name` | Lets this file use `SCRIPT{gblvar_name}` |
 
-Each file keeps one Postgres or MySQL connection, so temporary tables last until the end of the file. On sqlite, each statement is saved as it runs.
+Each file keeps one Postgres or MySQL connection, so temporary tables last until the end of the file. Each statement is saved as it runs, unless the file starts a transaction with `BEGIN` or `START TRANSACTION`. Then nothing is saved until `COMMIT`, and an error undoes it all. MySQL saves by itself when a statement such as `CREATE TABLE` or `TRUNCATE` runs.
+
+Sqlite steps have no transactions or temporary tables: each statement is saved as it runs on a connection of its own.
 
 ### The log
 

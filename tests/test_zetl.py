@@ -12,7 +12,7 @@ import pytest
 
 from zetl import csvtools, menu, run
 from zetl.common import var
-from zetl.sqltext import read_settings, split_sql
+from zetl.sqltext import read_settings, split_sql, transaction_change
 
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'src')
 PGPORT = os.environ.get('ZETL_TEST_PGPORT')
@@ -240,6 +240,44 @@ def test_real_postgres(folder,monkeypatch):
 	z = run.zetl()
 	z.proper_run('etl1')
 	assert [row[3] for row in log(z)][-3:] == ['nine\n9\n','n\n7\n','c\n2\n']
+
+@pytest.mark.parametrize('statement,change',[
+	('BEGIN','begin'),('begin transaction','begin'),('START TRANSACTION READ WRITE','begin'),('COMMIT AND CHAIN','begin'),
+	('COMMIT','end'),('END','end'),('ROLLBACK','end'),('ROLLBACK TO SAVEPOINT a',''),('SELECT 1',''),('',''),
+])
+def test_transaction_change(statement,change):
+	assert transaction_change(statement) == change
+
+class SavingStandIn(StandIn):
+	def commit(self): self.calls.append(('commit',))
+	def execute(self,sql):
+		StandIn.execute(self,sql)
+		if sql == 'bad':
+			raise Exception('bad sql')
+
+def test_transaction_is_saved_by_its_commit(folder,monkeypatch):
+	db = SavingStandIn()
+	monkeypatch.setattr(run,'mysql_db',lambda: db)
+	add(folder,'1.a.sql','/*\nDB_TYPE=MySQL\n*/\na; BEGIN; b; c; COMMIT; d')
+	run.zetl().proper_run('etl1')
+	assert [call[-1] for call in db.calls][1:] == ['a','commit','BEGIN','b','c','COMMIT','commit','d','commit','close']
+
+@pytest.mark.parametrize('sql,error',[('BEGIN; a; bad; COMMIT',SystemExit),('BEGIN; a',Exception)])
+def test_unfinished_transaction_is_not_saved(folder,monkeypatch,sql,error):
+	db = SavingStandIn()
+	monkeypatch.setattr(run,'mysql_db',lambda: db)
+	add(folder,'1.a.sql','/*\nDB_TYPE=MySQL\n*/\n' + sql)
+	with pytest.raises(error):
+		run.zetl().proper_run('etl1')
+	assert ('commit',) not in db.calls
+	assert db.calls[-1] == ('close',)
+
+def test_sqlite_transaction_is_refused_before_anything_runs(folder):
+	add(folder,'1.a.sql','CREATE TABLE early (n int); BEGIN; DELETE FROM early; COMMIT')
+	z = run.zetl()
+	with pytest.raises(Exception,match='Nothing in this file was run'):
+		z.proper_run('etl1')
+	assert not z.zetldb.db.does_table_exist('early')
 
 # ---- command line
 

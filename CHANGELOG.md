@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `BEGIN` and `COMMIT` work in Postgres and MySQL files. Before, every statement was saved as it ran, so a file that failed partway kept its earlier changes, such as an emptied table.
+
+### Changed
+- A file that starts a transaction and never commits it is an error, and its changes are undone.
+- A sqlite file that starts a transaction is an error before anything runs. Before, it failed at `COMMIT` with its changes already saved.
+
 ## 3.5.0
 
 ### Added
